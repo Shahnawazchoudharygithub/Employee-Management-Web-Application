@@ -1,14 +1,10 @@
-name: Employee Management CI
+name: Build and Deploy Java Application
 
 on:
   push:
-    branches:
-      - main
-
+    branches: [ "main" ]
   pull_request:
-    branches:
-      - main
-
+    branches: [ "main" ]
   workflow_dispatch:
 
 jobs:
@@ -17,29 +13,53 @@ jobs:
 
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
-          distribution: temurin
-          java-version: '8'
+          distribution: 'temurin'
+          java-version: '21' # Change to '17' if your project uses Java 17
 
       - name: Create Build Directory
-        run: mkdir -p build dist
+        run: mkdir -p build
 
       - name: Compile Java Application
         run: |
-          find . -type f -name "*.java" \
-            -print0 | xargs -0 javac -encoding UTF-8 -d build
+          # Plain javac example (replace with your actual command or `mvn compile`)
+          javac -d build $(find src -name "*.java")
 
       - name: Package Application
         run: |
-          jar cfe dist/employee-management.jar \
-            employeeproject.Loginform -C build .
+          # Plain jar example (replace MainClass with your entry-point class, or use `mvn package -DskipTests`)
+          jar cfe build/app.jar MainClass -C build .
 
       - name: Upload Application
         uses: actions/upload-artifact@v4
         with:
-          name: employee-management-application
-          path: dist/employee-management.jar
+          name: java-app
+          path: build/app.jar
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # Uncomment and customize ONE of the deploy options below once you pick a host
+  # ---------------------------------------------------------------------------
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Built Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: java-app
+          path: ./deploy
+
+      - name: Deploy Placeholder
+        run: |
+          echo "Ready to deploy ./deploy/app.jar"
+          # --- OPTION A: Deploy to a Linux VPS via SSH ---
+          # See instructions below
+
+          # --- OPTION B: Deploy to Azure Web App ---
+          # See instructions below
