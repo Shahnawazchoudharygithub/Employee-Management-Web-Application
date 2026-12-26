@@ -1,45 +1,54 @@
 name: Employee Management CI
 
 on:
-push:
-branches:
-- main
-pull_request:
-branches:
-- main
-workflow_dispatch:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
 
 jobs:
-build:
-runs-on: ubuntu-latest
+  build:
+    name: Build Java Application
+    runs-on: ubuntu-latest
 
-steps:
-  - name: Checkout Code
-    uses: actions/checkout@v4
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
 
-  - name: Setup Java
-    uses: actions/setup-java@v4
-    with:
-      distribution: temurin
-      java-version: '17'
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
-  - name: Check Java Version
-    run: java -version
+      - name: Check Java Version
+        run: java -version
 
-  - name: Compile Java Application
-    run: |
-      mkdir -p build
-      find . -name "*.java" \
-        -not -path "./build/*" \
-        -print0 | xargs -0 -r javac -d build
+      - name: Create Build Directory
+        run: mkdir -p build
 
-  - name: Package Application
-    run: |
-      jar cf EmployeeManagement.jar -C build .
+      - name: Find Java Files
+        run: |
+          find . -type f -name "*.java" \
+          -not -path "./.git/*" > sources.txt
 
-  - name: Upload Build Artifact
-    uses: actions/upload-artifact@v4
-    with:
-      name: EmployeeManagement
-      path: EmployeeManagement.jar
-      retention-days: 7
+          if [ ! -s sources.txt ]; then
+            echo "No Java source files found"
+            exit 1
+          fi
+
+          cat sources.txt
+
+      - name: Compile Java Application
+        run: javac -d build @sources.txt
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: employee-management-build
+          path: build/
