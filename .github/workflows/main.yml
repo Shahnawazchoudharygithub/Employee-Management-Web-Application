@@ -25,10 +25,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Compile Java Application
+       - name: Compile Java Application 
         run: |
-          mkdir -p build
-          javac -d build $(find src -name "*.java")
+        mkdir -p build
+         find . -name "*.java" -print0 | xargs -0 javac -d build
 
       - name: Package Application
         run: |
