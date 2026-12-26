@@ -1,0 +1,43 @@
+name: Employee Management CI
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v5
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Compile Java Application
+        run: |
+          mkdir -p build
+          javac -d build $(find src -name "*.java")
+
+      - name: Package Application
+        run: |
+          jar --create \
+              --file EmployeeManagement.jar \
+              -C build .
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: Employee-Management-App
+          path: EmployeeManagement.jar
