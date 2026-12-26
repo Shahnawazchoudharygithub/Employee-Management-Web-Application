@@ -19,8 +19,7 @@ jobs:
         uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
-          java-version: '21' # Change to '17' if needed
-          cache: 'maven' # Safe to remove if your repo has no pom.xml
+          java-version: '21'
 
       - name: Create Build Directory
         run: mkdir -p build dist
@@ -66,7 +65,6 @@ jobs:
           else
             MAIN_CLASS=$(grep -rlE "public static void main\(String\[\]" build 2>/dev/null | head -n 1 || true)
             if [ -n "$MAIN_CLASS" ]; then
-              # Fallback: package classes without requiring a hardcoded MainClass name
               jar cfe dist/app.jar Main -C build . 2>/dev/null || jar cf dist/app.jar -C build .
             else
               jar cf dist/app.jar -C build .
@@ -80,24 +78,3 @@ jobs:
           name: java-app
           path: dist/app.jar
           if-no-files-found: error
-
-  # Uncomment once you choose a deployment target and add its GitHub Secrets
-  # deploy:
-  #   needs: build
-  #   if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - name: Download Built Artifact
-  #       uses: actions/download-artifact@v4
-  #       with:
-  #         name: java-app
-  #         path: ./deploy
-  #
-  #     - name: Deploy via SSH (VPS / EC2)
-  #       uses: appleboy/scp-action@v0.1.7
-  #       with:
-  #         host: ${{ secrets.SERVER_HOST }}
-  #         username: ${{ secrets.SERVER_USER }}
-  #         key: ${{ secrets.SERVER_SSH_KEY }}
-  #         source: "deploy/app.jar"
-  #         target: "/opt/myapp"
