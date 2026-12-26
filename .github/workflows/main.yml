@@ -19,47 +19,85 @@ jobs:
         uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
-          java-version: '21' # Change to '17' if your project uses Java 17
+          java-version: '21' # Change to '17' if needed
+          cache: 'maven' # Safe to remove if your repo has no pom.xml
 
       - name: Create Build Directory
-        run: mkdir -p build
+        run: mkdir -p build dist
 
       - name: Compile Java Application
         run: |
-          # Plain javac example (replace with your actual command or `mvn compile`)
-          javac -d build $(find src -name "*.java")
+          set -euo pipefail
+          if [ -f "pom.xml" ]; then
+            echo "Detected Maven project"
+            mvn -B clean compile
+          elif [ -f "gradlew" ]; then
+            echo "Detected Gradle project"
+            chmod +x gradlew
+            ./gradlew classes
+          elif [ -f "build.gradle" ] || [ -f "build.gradle.kts" ]; then
+            echo "Detected Gradle project (system gradle)"
+            gradle classes
+          else
+            echo "Detected plain Java sources"
+            SOURCES=$(find . -type f -name "*.java" ! -path "./build/*" ! -path "./.git/*")
+            if [ -z "$SOURCES" ]; then
+              echo "No .java files found in repository."
+              ls -la
+              exit 1
+            fi
+            echo "$SOURCES" | xargs javac -d build
+          fi
 
       - name: Package Application
         run: |
-          # Plain jar example (replace MainClass with your entry-point class, or use `mvn package -DskipTests`)
-          jar cfe build/app.jar MainClass -C build .
+          set -euo pipefail
+          if [ -f "pom.xml" ]; then
+            mvn -B package -DskipTests
+            cp target/*.jar dist/app.jar
+          elif [ -f "gradlew" ]; then
+            ./gradlew assemble -x test
+            JAR_FILE=$(find build/libs -maxdepth 1 -type f -name "*.jar" ! -name "*-plain.jar" | head -n 1)
+            cp "$JAR_FILE" dist/app.jar
+          elif [ -f "build.gradle" ] || [ -f "build.gradle.kts" ]; then
+            gradle assemble -x test
+            JAR_FILE=$(find build/libs -maxdepth 1 -type f -name "*.jar" ! -name "*-plain.jar" | head -n 1)
+            cp "$JAR_FILE" dist/app.jar
+          else
+            MAIN_CLASS=$(grep -rlE "public static void main\(String\[\]" build 2>/dev/null | head -n 1 || true)
+            if [ -n "$MAIN_CLASS" ]; then
+              # Fallback: package classes without requiring a hardcoded MainClass name
+              jar cfe dist/app.jar Main -C build . 2>/dev/null || jar cf dist/app.jar -C build .
+            else
+              jar cf dist/app.jar -C build .
+            fi
+          fi
+          ls -lh dist/app.jar
 
       - name: Upload Application
         uses: actions/upload-artifact@v4
         with:
           name: java-app
-          path: build/app.jar
+          path: dist/app.jar
           if-no-files-found: error
 
-  # ---------------------------------------------------------------------------
-  # Uncomment and customize ONE of the deploy options below once you pick a host
-  # ---------------------------------------------------------------------------
-  deploy:
-    needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download Built Artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: java-app
-          path: ./deploy
-
-      - name: Deploy Placeholder
-        run: |
-          echo "Ready to deploy ./deploy/app.jar"
-          # --- OPTION A: Deploy to a Linux VPS via SSH ---
-          # See instructions below
-
-          # --- OPTION B: Deploy to Azure Web App ---
-          # See instructions below
+  # Uncomment once you choose a deployment target and add its GitHub Secrets
+  # deploy:
+  #   needs: build
+  #   if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - name: Download Built Artifact
+  #       uses: actions/download-artifact@v4
+  #       with:
+  #         name: java-app
+  #         path: ./deploy
+  #
+  #     - name: Deploy via SSH (VPS / EC2)
+  #       uses: appleboy/scp-action@v0.1.7
+  #       with:
+  #         host: ${{ secrets.SERVER_HOST }}
+  #         username: ${{ secrets.SERVER_USER }}
+  #         key: ${{ secrets.SERVER_SSH_KEY }}
+  #         source: "deploy/app.jar"
+  #         target: "/opt/myapp"
